@@ -1,99 +1,145 @@
-/**
- * Type definitions for graph visualization and rendering
- */
+// Visualization types for graph rendering
 
-import type { DependencyNode, DependencyEdge, VulnerabilitySeverity } from './index';
+import { Dependency, VulnerabilitySeverity, PackageIdentifier } from './index';
 
-export interface GraphVisualizationConfig {
-  width: number;
-  height: number;
-  nodeRadius: number;
-  linkDistance: number;
-  chargeStrength: number;
-  clusteringEnabled: boolean;
-  clusterThreshold: number;
-}
-
-export interface VisualNode extends DependencyNode {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  fx?: number | null;
-  fy?: number | null;
-  color: string;
-  radius: number;
-  isHighlighted: boolean;
-  isSelected: boolean;
-  clusterId?: string;
-}
-
-export interface VisualEdge extends DependencyEdge {
-  sourceNode: VisualNode;
-  targetNode: VisualNode;
-  color: string;
-  width: number;
-  opacity: number;
-}
-
-export interface ClusterInfo {
+export interface GraphNode {
   id: string;
-  nodes: string[];
-  centroid: { x: number; y: number };
-  expanded: boolean;
+  label: string;
+  package: PackageIdentifier;
+  depth: number;
+  x?: number;
+  y?: number;
+  fx?: number | null; // Fixed x position for pinned nodes
+  fy?: number | null; // Fixed y position for pinned nodes
+  vx?: number; // Velocity x for simulation
+  vy?: number; // Velocity y for simulation
+  size: number;
+  color: string;
+  cluster?: string;
+  vulnerabilitySeverity?: VulnerabilitySeverity | null;
+  isHighlighted?: boolean;
+  isSelected?: boolean;
+  isDimmed?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string | GraphNode;
+  target: string | GraphNode;
+  weight: number;
+  type: DependencyEdgeType;
+  isHighlighted?: boolean;
+  isDimmed?: boolean;
+  label?: string;
+}
+
+export type DependencyEdgeType = 'production' | 'development' | 'peer' | 'optional';
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  metadata?: GraphMetadata;
+}
+
+export interface GraphMetadata {
+  generatedAt: Date;
+  rootPackage: string;
+  nodeCount: number;
+  edgeCount: number;
+  maxDepth: number;
 }
 
 export interface ViewportState {
-  scale: number;
-  translateX: number;
-  translateY: number;
+  zoom: number;
+  panX: number;
+  panY: number;
+  minZoom: number;
+  maxZoom: number;
 }
 
-export interface RenderContext {
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-  viewport: ViewportState;
-  config: GraphVisualizationConfig;
+export interface ClusterConfig {
+  enabled: boolean;
+  method: 'scope' | 'depth' | 'similarity' | 'manual';
+  threshold: number;
+  collapsedClusters: Set<string>;
 }
 
-export interface InteractionState {
-  hoveredNode: string | null;
-  selectedNodes: Set<string>;
-  draggedNode: string | null;
-  isPanning: boolean;
+export interface GraphRenderOptions {
+  width: number;
+  height: number;
+  nodeRadius: number | ((node: GraphNode) => number);
+  edgeWidth: number | ((edge: GraphEdge) => number);
+  showLabels: boolean;
+  labelThreshold: number; // Zoom level below which labels are hidden
+  enablePhysics: boolean;
+  physicsConfig: PhysicsConfig;
+  colorScheme: ColorScheme;
+  clustering: ClusterConfig;
+}
+
+export interface PhysicsConfig {
+  chargeStrength: number;
+  linkDistance: number;
+  linkStrength: number;
+  collisionRadius: number;
+  alphaDecay: number;
+  velocityDecay: number;
+  centerStrength: number;
 }
 
 export interface ColorScheme {
-  production: string;
-  development: string;
-  peer: string;
-  optional: string;
-  vulnerabilitySeverity: Record<VulnerabilitySeverity, string>;
-  edge: string;
-  edgeHighlight: string;
   background: string;
+  nodeDefault: string;
+  nodeSelected: string;
+  nodeHighlighted: string;
+  nodeDimmed: string;
+  edgeDefault: string;
+  edgeHighlighted: string;
+  edgeDimmed: string;
+  severityColors: Record<VulnerabilitySeverity, string>;
+  depthColors: string[];
+  clusterColors: string[];
 }
 
-export const DEFAULT_COLOR_SCHEME: ColorScheme = {
-  production: '#3b82f6',
-  development: '#8b5cf6',
-  peer: '#f59e0b',
-  optional: '#6b7280',
-  vulnerabilitySeverity: {
-    critical: '#dc2626',
-    high: '#ea580c',
-    medium: '#f59e0b',
-    low: '#3b82f6',
-    info: '#6b7280'
-  },
-  edge: '#d1d5db',
-  edgeHighlight: '#1f2937',
-  background: '#ffffff'
-};
+export interface SelectionState {
+  selectedNodes: Set<string>;
+  selectedEdges: Set<string>;
+  highlightedNodes: Set<string>;
+  highlightedEdges: Set<string>;
+  hoveredNode: string | null;
+  hoveredEdge: string | null;
+}
 
-export interface ExportOptions {
-  format: 'svg' | 'json' | 'html';
-  includeMetadata: boolean;
-  includeVulnerabilities: boolean;
-  interactive: boolean;
+export interface GraphInteractionEvent {
+  type: 'click' | 'dblclick' | 'hover' | 'drag' | 'zoom' | 'pan';
+  target: 'node' | 'edge' | 'background';
+  targetId?: string;
+  position: { x: number; y: number };
+  originalEvent: MouseEvent | WheelEvent | TouchEvent;
+}
+
+export type GraphEventHandler = (event: GraphInteractionEvent) => void;
+
+export interface GraphCallbacks {
+  onNodeClick?: GraphEventHandler;
+  onNodeDoubleClick?: GraphEventHandler;
+  onNodeHover?: GraphEventHandler;
+  onNodeDrag?: GraphEventHandler;
+  onEdgeClick?: GraphEventHandler;
+  onEdgeHover?: GraphEventHandler;
+  onBackgroundClick?: GraphEventHandler;
+  onZoom?: (viewport: ViewportState) => void;
+  onSelectionChange?: (selection: SelectionState) => void;
+}
+
+// Helper type for D3 simulation compatibility
+export interface SimulationNode extends GraphNode {
+  index?: number;
+}
+
+export interface SimulationLink extends Omit<GraphEdge, 'source' | 'target'> {
+  source: SimulationNode;
+  target: SimulationNode;
+  index?: number;
 }
