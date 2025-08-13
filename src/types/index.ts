@@ -1,97 +1,92 @@
-// Core dependency types for Visual Dependency Mapper
-
-export interface PackageIdentifier {
+// Core dependency types
+export interface DependencyNode {
+  id: string;
   name: string;
   version: string;
-  registry?: 'npm' | 'yarn' | 'pnpm' | 'custom';
+  dependencies: string[];
+  devDependencies: string[];
+  peerDependencies: string[];
+  optionalDependencies: string[];
+  depth: number;
+  isDevDependency: boolean;
+  isPeerDependency: boolean;
+  isOptionalDependency: boolean;
+  bundleSize?: BundleSizeInfo;
+  metadata?: PackageMetadata;
 }
 
-export interface Dependency extends PackageIdentifier {
-  id: string;
-  dependencies: Map<string, Dependency>;
-  devDependency: boolean;
-  peerDependency: boolean;
-  optionalDependency: boolean;
-  bundleSize?: BundleSizeInfo;
-  vulnerabilities: Vulnerability[];
+export interface DependencyEdge {
+  source: string;
+  target: string;
+  type: 'dependency' | 'devDependency' | 'peerDependency' | 'optionalDependency';
+  versionConstraint: string;
+}
+
+export interface DependencyGraph {
+  nodes: Map<string, DependencyNode>;
+  edges: DependencyEdge[];
+  rootPackage: string;
+  analyzedAt: Date;
+}
+
+// Package metadata
+export interface PackageMetadata {
+  description?: string;
   license?: string;
-  deprecated?: boolean;
-  deprecationMessage?: string;
+  homepage?: string;
+  repository?: string;
+  author?: string;
+  maintainers?: string[];
+  keywords?: string[];
+  lastPublished?: Date;
+  downloads?: DownloadStats;
+}
+
+export interface DownloadStats {
+  weekly: number;
+  monthly: number;
+  yearly: number;
 }
 
 export interface BundleSizeInfo {
   raw: number;
-  gzipped: number;
-  minified: number;
-  percentOfTotal?: number;
+  gzip: number;
+  treeshakeable: boolean;
+  sideEffects: boolean | string[];
 }
 
-export type VulnerabilitySeverity = 'critical' | 'high' | 'medium' | 'low' | 'info';
-
-export interface Vulnerability {
-  id: string;
-  title: string;
-  severity: VulnerabilitySeverity;
-  description: string;
-  cwe?: string[];
-  cvss?: number;
-  patchedVersions?: string;
-  recommendation?: string;
-  source: 'npm-audit' | 'snyk' | 'github-advisory' | 'manual';
-  url?: string;
-  publishedAt?: Date;
-}
-
+// Analysis types
 export interface VersionConflict {
   packageName: string;
-  versions: string[];
-  dependencyPaths: string[][];
-  recommendation?: string;
-  resolutionStrategy?: 'dedupe' | 'alias' | 'override' | 'manual';
+  versions: VersionConflictDetail[];
+  severity: 'low' | 'medium' | 'high';
+}
+
+export interface VersionConflictDetail {
+  version: string;
+  requiredBy: string[];
+  constraint: string;
 }
 
 export interface UpdateRecommendation {
-  package: PackageIdentifier;
+  packageName: string;
   currentVersion: string;
   latestVersion: string;
-  recommendedVersion: string;
   updateType: 'major' | 'minor' | 'patch';
-  breakingChanges?: string[];
+  breaking: boolean;
   changelog?: string;
-  publishedAt?: Date;
 }
 
-export interface DependencyTree {
-  root: Dependency;
-  flatList: Map<string, Dependency>;
-  totalCount: number;
-  maxDepth: number;
-  conflicts: VersionConflict[];
-  circularDependencies: string[][];
+export interface ImpactAnalysis {
+  packageName: string;
+  directDependents: string[];
+  transitiveDependents: string[];
+  totalImpactedPackages: number;
+  bundleSizeContribution: number;
+  bundleSizePercentage: number;
 }
 
-export interface AnalysisResult {
-  tree: DependencyTree;
-  vulnerabilities: Vulnerability[];
-  bundleAnalysis: BundleAnalysis;
-  recommendations: UpdateRecommendation[];
-  analyzedAt: Date;
-  analysisVersion: string;
-}
-
-export interface BundleAnalysis {
-  totalSize: BundleSizeInfo;
-  largestDependencies: Array<{ dependency: PackageIdentifier; size: BundleSizeInfo }>;
-  duplicates: Array<{ name: string; versions: string[]; wastedBytes: number }>;
-  treeshakeable: number;
-  nonTreeshakeable: number;
-}
-
-// Utility type helpers
-export type DeepPartial<T> = {
-  [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
-};
-
-export type RequiredFields<T, K extends keyof T> = T & Required<Pick<T, K>>;
-
-export type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+// Re-export all types from submodules
+export * from './visualization';
+export * from './errors';
+export * from './vulnerability';
