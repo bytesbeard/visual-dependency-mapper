@@ -1,92 +1,155 @@
-// Core dependency types
-export interface DependencyNode {
-  id: string;
-  name: string;
-  version: string;
-  dependencies: string[];
-  devDependencies: string[];
-  peerDependencies: string[];
-  optionalDependencies: string[];
-  depth: number;
-  isDevDependency: boolean;
-  isPeerDependency: boolean;
-  isOptionalDependency: boolean;
-  bundleSize?: BundleSizeInfo;
-  metadata?: PackageMetadata;
+/**
+ * Visual Dependency Mapper - Type Definitions
+ * 
+ * This module exports all core type definitions used throughout
+ * the dependency mapping and visualization system.
+ * 
+ * @packageDocumentation
+ */
+
+// Re-export all visualization types
+export type {
+  Position,
+  NodeStyle,
+  EdgeStyle,
+  ClusterConfig,
+  GraphNode,
+  GraphEdge,
+  GraphCluster,
+  ViewportState,
+  GraphLayout,
+  ForceSimulationConfig,
+  GraphRenderOptions,
+  GraphInteractionEvent,
+  GraphState,
+} from './visualization';
+
+// Re-export all vulnerability types
+export type {
+  VulnerabilitySeverity,
+  VulnerabilitySource,
+  Vulnerability,
+  VulnerabilityScanResult,
+  VulnerabilityScanOptions,
+  SnykApiResponse,
+  NpmAuditResponse,
+} from './vulnerability';
+
+// Re-export error types and classes
+export {
+  DependencyMapperErrorCode,
+  DependencyMapperError,
+  ParseError,
+  NetworkError,
+  ValidationError,
+  RenderError,
+  isRetryableError,
+  formatErrorForUser,
+} from './errors';
+
+/**
+ * Represents a project dependency with metadata
+ */
+export interface Dependency {
+  /** Package name */
+  readonly name: string;
+  /** Semantic version string */
+  readonly version: string;
+  /** Whether this is a development dependency */
+  readonly isDev: boolean;
+  /** Whether this is a peer dependency */
+  readonly isPeer: boolean;
+  /** Whether this is an optional dependency */
+  readonly isOptional: boolean;
+  /** Direct dependencies of this package */
+  readonly dependencies: ReadonlyArray<string>;
+  /** Estimated bundle size in bytes */
+  readonly bundleSize?: number;
+  /** Path to the package in node_modules */
+  readonly resolvedPath?: string;
 }
 
-export interface DependencyEdge {
-  source: string;
-  target: string;
-  type: 'dependency' | 'devDependency' | 'peerDependency' | 'optionalDependency';
-  versionConstraint: string;
+/**
+ * Represents the full dependency tree of a project
+ */
+export interface DependencyTree {
+  /** Root package name */
+  readonly name: string;
+  /** Root package version */
+  readonly version: string;
+  /** All dependencies indexed by name */
+  readonly dependencies: ReadonlyMap<string, Dependency>;
+  /** Timestamp when the tree was parsed */
+  readonly parsedAt: Date;
+  /** Source file path (package.json, package-lock.json, etc.) */
+  readonly source: string;
 }
 
-export interface DependencyGraph {
-  nodes: Map<string, DependencyNode>;
-  edges: DependencyEdge[];
-  rootPackage: string;
-  analyzedAt: Date;
+/**
+ * Configuration for dependency analysis
+ */
+export interface AnalysisConfig {
+  /** Include development dependencies in analysis */
+  readonly includeDev: boolean;
+  /** Include peer dependencies in analysis */
+  readonly includePeer: boolean;
+  /** Include optional dependencies in analysis */
+  readonly includeOptional: boolean;
+  /** Maximum depth to traverse (undefined for unlimited) */
+  readonly maxDepth?: number;
+  /** Enable vulnerability scanning */
+  readonly enableVulnerabilityScan: boolean;
+  /** Enable bundle size analysis */
+  readonly enableBundleAnalysis: boolean;
 }
 
-// Package metadata
-export interface PackageMetadata {
-  description?: string;
-  license?: string;
-  homepage?: string;
-  repository?: string;
-  author?: string;
-  maintainers?: string[];
-  keywords?: string[];
-  lastPublished?: Date;
-  downloads?: DownloadStats;
+/**
+ * Default analysis configuration
+ */
+export const DEFAULT_ANALYSIS_CONFIG: AnalysisConfig = {
+  includeDev: true,
+  includePeer: false,
+  includeOptional: false,
+  maxDepth: undefined,
+  enableVulnerabilityScan: true,
+  enableBundleAnalysis: true,
+} as const;
+
+/**
+ * Export format options
+ */
+export type ExportFormat = 'svg' | 'png' | 'json' | 'html';
+
+/**
+ * Export configuration
+ */
+export interface ExportOptions {
+  /** Output format */
+  readonly format: ExportFormat;
+  /** Include interactive features (HTML only) */
+  readonly interactive?: boolean;
+  /** Image scale factor (PNG only) */
+  readonly scale?: number;
+  /** Include vulnerability data in export */
+  readonly includeVulnerabilities?: boolean;
+  /** Custom filename (without extension) */
+  readonly filename?: string;
 }
 
-export interface DownloadStats {
-  weekly: number;
-  monthly: number;
-  yearly: number;
+/**
+ * Comparison result between two dependency trees
+ */
+export interface DependencyComparison {
+  /** Dependencies added in the target */
+  readonly added: ReadonlyArray<Dependency>;
+  /** Dependencies removed from the source */
+  readonly removed: ReadonlyArray<Dependency>;
+  /** Dependencies with version changes */
+  readonly changed: ReadonlyArray<{
+    readonly name: string;
+    readonly fromVersion: string;
+    readonly toVersion: string;
+  }>;
+  /** Dependencies unchanged between versions */
+  readonly unchanged: ReadonlyArray<string>;
 }
-
-export interface BundleSizeInfo {
-  raw: number;
-  gzip: number;
-  treeshakeable: boolean;
-  sideEffects: boolean | string[];
-}
-
-// Analysis types
-export interface VersionConflict {
-  packageName: string;
-  versions: VersionConflictDetail[];
-  severity: 'low' | 'medium' | 'high';
-}
-
-export interface VersionConflictDetail {
-  version: string;
-  requiredBy: string[];
-  constraint: string;
-}
-
-export interface UpdateRecommendation {
-  packageName: string;
-  currentVersion: string;
-  latestVersion: string;
-  updateType: 'major' | 'minor' | 'patch';
-  breaking: boolean;
-  changelog?: string;
-}
-
-export interface ImpactAnalysis {
-  packageName: string;
-  directDependents: string[];
-  transitiveDependents: string[];
-  totalImpactedPackages: number;
-  bundleSizeContribution: number;
-  bundleSizePercentage: number;
-}
-
-// Re-export all types from submodules
-export * from './visualization';
-export * from './errors';
-export * from './vulnerability';
